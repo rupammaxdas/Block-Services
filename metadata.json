@@ -1,0 +1,6 @@
+{
+  "name": "Block Services Assam",
+  "description": "Unified citizen service directory, Block Development Office locator, and application tracker across Assam's Development Blocks.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
