@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useMemo, useState, type MouseEvent } from 'react';
 import {
   ArrowRight,
   Download,
@@ -8,8 +8,13 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { ApplyServiceModal } from './components/ApplyServiceModal';
-import { FormPreviewModal } from './components/FormPreviewModal';
+
+const ApplyServiceModal = lazy(() =>
+  import('./components/ApplyServiceModal').then((m) => ({ default: m.ApplyServiceModal }))
+);
+const FormPreviewModal = lazy(() =>
+  import('./components/FormPreviewModal').then((m) => ({ default: m.FormPreviewModal }))
+);
 import {
   ASSAM_SERVICES,
   AVAILABLE_FORMS,
@@ -428,19 +433,25 @@ export default function App() {
         </section>
       </main>
 
-      <FormPreviewModal
-        form={previewForm}
-        onClose={() => setPreviewForm(null)}
-        onFillOnline={handleFillFormOnline}
-      />
+      <Suspense fallback={null}>
+        {previewForm && (
+          <FormPreviewModal
+            form={previewForm}
+            onClose={() => setPreviewForm(null)}
+            onFillOnline={handleFillFormOnline}
+          />
+        )}
 
-      <ApplyServiceModal
-        isOpen={applyModalOpen}
-        initialService={applyInitialService}
-        initialBlock={null}
-        onClose={() => setApplyModalOpen(false)}
-        onSubmitApplication={handleApplicationSubmitted}
-      />
+        {applyModalOpen && (
+          <ApplyServiceModal
+            isOpen={applyModalOpen}
+            initialService={applyInitialService}
+            initialBlock={null}
+            onClose={() => setApplyModalOpen(false)}
+            onSubmitApplication={handleApplicationSubmitted}
+          />
+        )}
+      </Suspense>
     </div>
   );
 }
