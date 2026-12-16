@@ -7,6 +7,12 @@ import {
   type CitizenApplication,
   type DevelopmentBlock,
 } from '../data/assamBlocksData';
+import {
+  generateSecureReferenceId,
+  sanitizeTextInput,
+  validateUploadedFiles,
+  type ValidatedUploadFile,
+} from '../utils/security';
 
 interface ApplyServiceModalProps {
   isOpen: boolean;
@@ -14,18 +20,6 @@ interface ApplyServiceModalProps {
   initialBlock: DevelopmentBlock | null;
   onClose: () => void;
   onSubmitApplication: (application: CitizenApplication) => void;
-}
-
-interface UploadedDocument {
-  id: string;
-  name: string;
-  sizeLabel: string;
-}
-
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 }
 
 export function ApplyServiceModal({
@@ -49,7 +43,7 @@ export function ApplyServiceModal({
   const [applicantName, setApplicantName] = useState('');
   const [mobile, setMobile] = useState('');
   const [remarks, setRemarks] = useState('');
-  const [uploadedFiles, setUploadedFiles] = useState<UploadedDocument[]>([]);
+  const [uploadedFiles, setUploadedFiles] = useState<ValidatedUploadFile[]>([]);
   const [confirmedDocs, setConfirmedDocs] = useState(false);
   const [formError, setFormError] = useState('');
   const [submittedRecord, setSubmittedRecord] = useState<CitizenApplication | null>(null);
@@ -89,13 +83,15 @@ export function ApplyServiceModal({
     const files = e.target.files;
     if (!files || files.length === 0) return;
 
-    const nextFiles: UploadedDocument[] = Array.from(files).map((file, index) => ({
-      id: `${file.name}-${file.size}-${Date.now()}-${index}`,
-      name: file.name,
-      sizeLabel: formatFileSize(file.size),
-    }));
+    const { accepted, error } = validateUploadedFiles(files, uploadedFiles.length);
+    if (error) {
+      setFormError(error);
+      e.target.value = '';
+      return;
+    }
 
-    setUploadedFiles((prev) => [...prev, ...nextFiles]);
+    setFormError('');
+    setUploadedFiles((prev) => [...prev, ...accepted]);
     e.target.value = '';
   };
 
@@ -107,8 +103,10 @@ export function ApplyServiceModal({
     e.preventDefault();
     setFormError('');
 
-    const cleanName = applicantName.trim();
+    const cleanName = sanitizeTextInput(applicantName, 120);
     const cleanMobile = mobile.replace(/\D/g, '');
+    const cleanRemarks = sanitizeTextInput(remarks, 500, true);
+    const validDistrict = districts.includes(selectedDistrict) ? selectedDistrict : districts[0];
 
     if (cleanName.length < 3) {
       setFormError('Please enter the applicant’s full name (at least 3 characters).');
@@ -137,16 +135,15 @@ export function ApplyServiceModal({
         year: 'numeric',
       }
     );
-    const randomSuffix = Math.floor(10000 + Math.random() * 89999);
-    const refId = `ASM-BDO-2026-${randomSuffix}`;
+    const refId = generateSecureReferenceId();
 
     const newApp: CitizenApplication = {
       refId,
       serviceId: activeService.id,
       serviceTitle: activeService.title,
-      district: selectedDistrict,
-      blockName: `${selectedDistrict} District Office`,
-      gramPanchayat: selectedDistrict,
+      district: validDistrict,
+      blockName: `${validDistrict} District Office`,
+      gramPanchayat: validDistrict,
       applicantName: cleanName,
       mobile: `${cleanMobile.slice(0, 5)}-XX${cleanMobile.slice(7)}`,
       aadhaarLast4: 'XXXX',
@@ -154,34 +151,34 @@ export function ApplyServiceModal({
       expectedSlaDate: slaDate,
       status: 'Submitted',
       remarks:
-        remarks.trim() ||
-        `Queued at ${selectedDistrict} Facilitation Desk for verification.`,
+        cleanRemarks ||
+        `Queued at ${validDistrict} Facilitation Desk for verification.`,
       uploadedDocuments: uploadedFiles.map((f) => f.name),
       timeline: [
         {
           stage: 'Application Logged',
-          office: `${selectedDistrict} Portal Desk`,
+          office: `${validDistrict} Portal Desk`,
           status: 'completed',
           date: formattedToday,
           note: `Logged under ${activeService.code} (${activeService.department}).`,
         },
         {
           stage: 'Field Verification',
-          office: `${selectedDistrict} Verification Desk`,
+          office: `${validDistrict} Verification Desk`,
           status: 'current',
           date: 'In Progress',
           note: 'Pending document & residency check.',
         },
         {
           stage: 'District Officer Endorsement',
-          office: `District Office, ${selectedDistrict}`,
+          office: `District Office, ${validDistrict}`,
           status: 'pending',
           date: 'Pending',
           note: 'Awaiting verification report.',
         },
         {
           stage: 'Service Delivery',
-          office: `${selectedDistrict} / Citizen Portal`,
+          office: `${validDistrict} / Citizen Portal`,
           status: 'pending',
           date: `Est. ${slaDate}`,
           note: `Statutory SLA: ${activeService.slaDays} working days.`,
@@ -365,6 +362,7 @@ export function ApplyServiceModal({
                 <input
                   id="applicant-name"
                   type="text"
+                  maxLength={120}
                   required
                   placeholder="e.g. Pranabjyoti Sarmah"
                   value={applicantName}
@@ -398,6 +396,7 @@ export function ApplyServiceModal({
               <textarea
                 id="remarks-input"
                 rows={2}
+                maxLength={500}
                 placeholder="Mention existing Job Card / Ration Card / Awaas+ ID or grievance details"
                 value={remarks}
                 onChange={(e) => setRemarks(e.target.value)}

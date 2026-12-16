@@ -9,6 +9,11 @@ import {
   X,
 } from 'lucide-react';
 import type { AvailableForm } from '../data/assamBlocksData';
+import {
+  downloadLocalPdfSafely,
+  isSafeLocalPdfPath,
+  sanitizeDownloadFilename,
+} from '../utils/security';
 
 interface FormPreviewModalProps {
   form: AvailableForm | null;
@@ -19,15 +24,17 @@ interface FormPreviewModalProps {
 export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewModalProps) {
   const [viewMode, setViewMode] = useState<'pdf' | 'checklist'>('pdf');
 
+  const safePdfUrl = isSafeLocalPdfPath(form?.pdfUrl) ? form.pdfUrl : null;
+
   useEffect(() => {
     if (!form) return;
-    setViewMode(form.pdfUrl ? 'pdf' : 'checklist');
+    setViewMode(safePdfUrl ? 'pdf' : 'checklist');
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, [form, onClose]);
+  }, [form, safePdfUrl, onClose]);
 
   if (!form) return null;
 
@@ -72,7 +79,10 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${form.formCode.toLowerCase()}_assam_form.txt`;
+    link.download = sanitizeDownloadFilename(
+      `${form.formCode.toLowerCase()}_assam_form.txt`,
+      'proforma.txt'
+    );
     document.body.appendChild(link);
     link.click();
     document.body.removeChild(link);
@@ -80,34 +90,15 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
   };
 
   const handleDownloadOriginalPdf = async (event: MouseEvent<HTMLAnchorElement>) => {
-    if (!form.pdfUrl) return;
-    event.preventDefault();
-    const filename = form.downloadFileName ?? `${form.formCode}.pdf`;
-    try {
-      const response = await fetch(form.pdfUrl);
-      if (!response.ok) throw new Error('PDF fetch failed');
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-    } catch {
-      const fallbackLink = document.createElement('a');
-      fallbackLink.href = form.pdfUrl;
-      fallbackLink.download = filename;
-      fallbackLink.target = '_blank';
-      fallbackLink.rel = 'noopener noreferrer';
-      document.body.appendChild(fallbackLink);
-      fallbackLink.click();
-      document.body.removeChild(fallbackLink);
+    if (!safePdfUrl) {
+      event.preventDefault();
+      return;
     }
+    event.preventDefault();
+    await downloadLocalPdfSafely(safePdfUrl, form.downloadFileName, form.formCode);
   };
 
-  const showingPdf = Boolean(form.pdfUrl) && viewMode === 'pdf';
+  const showingPdf = Boolean(safePdfUrl) && viewMode === 'pdf';
 
   return (
     <div
@@ -145,7 +136,7 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
         </div>
 
         <div className="space-y-5 p-6">
-          {form.pdfUrl && (
+          {safePdfUrl && (
             <div className="flex flex-wrap items-center justify-between gap-3 no-print">
               <div
                 role="tablist"
@@ -181,9 +172,10 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
               </div>
 
               <a
-                href={form.pdfUrl}
+                href={safePdfUrl}
                 target="_blank"
                 rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
                 className="inline-flex min-h-9 items-center gap-1.5 text-sm font-medium text-[#14532D] hover:underline underline-offset-4 whitespace-nowrap shrink-0"
               >
                 <span>Open PDF in New Tab</span>
@@ -192,11 +184,12 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
             </div>
           )}
 
-          {showingPdf && form.pdfUrl ? (
+          {showingPdf && safePdfUrl ? (
             <div className="border border-stone-300 bg-white">
               <iframe
-                src={form.pdfUrl}
+                src={safePdfUrl}
                 title={form.title}
+                referrerPolicy="no-referrer"
                 className="h-[540px] w-full border-0 bg-stone-100"
               />
             </div>
@@ -282,10 +275,10 @@ export function FormPreviewModal({ form, onClose, onFillOnline }: FormPreviewMod
 
         <div className="flex flex-wrap items-center justify-between gap-3 border-t border-stone-200 bg-white px-6 py-4 no-print">
           <div className="flex flex-wrap items-center gap-2.5">
-            {form.pdfUrl ? (
+            {safePdfUrl ? (
               <a
-                href={form.pdfUrl}
-                download={form.downloadFileName ?? true}
+                href={safePdfUrl}
+                download={sanitizeDownloadFilename(form.downloadFileName, `${form.formCode}.pdf`)}
                 onClick={handleDownloadOriginalPdf}
                 className="inline-flex min-h-10 items-center gap-2 border border-stone-300 bg-white px-4 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532D]"
               >

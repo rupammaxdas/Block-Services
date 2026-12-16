@@ -10,6 +10,25 @@ export default defineConfig(() => {
     plugins: [
       react(),
       tailwindcss(),
+      // Injects a strict Content-Security-Policy meta tag into production builds
+      // (static hosts like GitHub Pages cannot set custom HTTP headers).
+      {
+        name: 'inject-production-csp',
+        apply: 'build',
+        transformIndexHtml() {
+          return [
+            {
+              tag: 'meta',
+              attrs: {
+                'http-equiv': 'Content-Security-Policy',
+                content:
+                  "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; frame-src 'self' blob:; object-src 'self' blob:; connect-src 'self'; base-uri 'self'; form-action 'self'",
+              },
+              injectTo: 'head-prepend',
+            },
+          ];
+        },
+      },
       // Copies src/assets into dist/ so root-relative URLs like
       // "/src/assets/images/..." (e.g. generate_image output) still resolve
       // in production builds. Do not remove.

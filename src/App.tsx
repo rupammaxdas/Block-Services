@@ -26,17 +26,19 @@ import {
   type CitizenApplication,
   type FormCategory,
 } from './data/assamBlocksData';
+import {
+  downloadLocalPdfSafely,
+  isSafeLocalPdfPath,
+  parseStoredApplications,
+  sanitizeDownloadFilename,
+} from './utils/security';
 
 const STORAGE_KEY = 'block_services_assam_applications_v1';
 
 function loadStoredApplications(): CitizenApplication[] {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return INITIAL_APPLICATIONS;
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
-    }
+    return parseStoredApplications(raw, INITIAL_APPLICATIONS);
   } catch {
     // Fall back to initial seeded applications if storage is unavailable
   }
@@ -104,31 +106,12 @@ export default function App() {
     event: MouseEvent<HTMLAnchorElement>,
     form: AvailableForm
   ) => {
-    if (!form.pdfUrl) return;
-    event.preventDefault();
-    const filename = form.downloadFileName ?? `${form.formCode}.pdf`;
-    try {
-      const response = await fetch(form.pdfUrl);
-      if (!response.ok) throw new Error('PDF fetch failed');
-      const blob = await response.blob();
-      const blobUrl = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = blobUrl;
-      link.download = filename;
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      window.setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
-    } catch {
-      const fallbackLink = document.createElement('a');
-      fallbackLink.href = form.pdfUrl;
-      fallbackLink.download = filename;
-      fallbackLink.target = '_blank';
-      fallbackLink.rel = 'noopener noreferrer';
-      document.body.appendChild(fallbackLink);
-      fallbackLink.click();
-      document.body.removeChild(fallbackLink);
+    if (!isSafeLocalPdfPath(form.pdfUrl)) {
+      event.preventDefault();
+      return;
     }
+    event.preventDefault();
+    await downloadLocalPdfSafely(form.pdfUrl, form.downloadFileName, form.formCode);
   };
 
   return (
@@ -148,6 +131,7 @@ export default function App() {
               href="https://edistrict.assam.gov.in/eDistrict/"
               target="_blank"
               rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
               className="inline-flex h-[40px] w-[140px] items-center bg-[#af00ff] pt-[10px] pr-[20px] pb-[10px] pl-[20px] text-sm font-medium text-[#ffffff] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532D]"
             >
               Track Status
@@ -156,6 +140,7 @@ export default function App() {
               href="https://eforms.assam.gov.in/SPP/"
               target="_blank"
               rel="noopener noreferrer"
+              referrerPolicy="no-referrer"
               className="inline-flex min-h-10 items-center bg-[#05c04d] px-4 py-2 text-sm font-medium text-[#ff0000] transition-colors whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532D]"
             >
               Apply for Service
@@ -182,6 +167,7 @@ export default function App() {
                 href="https://edistrict.assam.gov.in/eDistrict/"
                 target="_blank"
                 rel="noopener noreferrer"
+                referrerPolicy="no-referrer"
                 onClick={() => setMobileMenuOpen(false)}
                 className="py-1.5 hover:text-[#14532D]"
               >
@@ -402,10 +388,10 @@ export default function App() {
                           </button>
                         )}
 
-                        {frm.pdfUrl && (
+                        {isSafeLocalPdfPath(frm.pdfUrl) && (
                           <a
                             href={frm.pdfUrl}
-                            download={frm.downloadFileName ?? true}
+                            download={sanitizeDownloadFilename(frm.downloadFileName, `${frm.formCode}.pdf`)}
                             onClick={(e) => handleDownloadOriginalPdf(e, frm)}
                             className="inline-flex min-h-10 items-center gap-1.5 border border-stone-300 bg-white px-3.5 py-2 text-sm font-medium text-stone-800 transition-colors hover:bg-stone-50 whitespace-nowrap shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#14532D]"
                           >
