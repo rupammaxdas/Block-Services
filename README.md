@@ -40,4 +40,4 @@ Please contact the repository owner regarding permissions and reuse.
 
 ---
 
-© 2026 Block Services. All rights reserved.
+© 2026 Block Services. All Rights Reserved.
