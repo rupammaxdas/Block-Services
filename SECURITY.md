@@ -19,19 +19,21 @@ Report suspected vulnerabilities privately using GitHub's **Report a vulnerabili
 
 https://github.com/rupammaxdas/Block-Services/security/advisories/new
 
-Include:
-- A clear description and potential impact.
-- Steps to reproduce in a test environment.
-- Affected files, components, and versions/commit identifiers.
-- Any suggested mitigation.
-
-Please allow the maintainer reasonable time to investigate and coordinate a fix before public disclosure. Do not include real citizen documents, Aadhaar numbers, phone numbers, or other personal data in a report.
+Include a clear description, potential impact, safe reproduction steps, affected files/versions, and any suggested mitigation. Please allow the maintainer reasonable time to investigate and coordinate a fix before public disclosure. Never include real citizen documents, Aadhaar numbers, phone numbers, or other personal data in a report.
 
 ## Scope and Data Handling
 
-Block Services is a public information website. The current frontend stores application-like demo records in the visitor's browser using `localStorage`; this does not constitute an official government submission, server-side record, or verified application-status service.
+Block Services is a public information website. The current application tracker stores demo records in each visitor's browser using `localStorage`. This is not an official government submission service, shared database, authenticated account system, or verified application-status service.
 
-Never submit real personal or identity documents to an unverified demo workflow. Report suspected exposure of secrets or personal data privately and promptly.
+Do not submit real personal or identity documents through an unverified demo workflow. Do not store API keys, credentials, tokens, Aadhaar data, or other sensitive citizen information in client-side code, browser storage, or public repository files.
+
+## Security Controls and Limitations
+
+Automated dependency, secret, build, and pull-request checks are defined in `.github/workflows/security.yml`. Dependabot update schedules are defined in `.github/dependabot.yml`.
+
+The administrator must separately enable GitHub Dependabot alerts, secret scanning/push protection where available, private vulnerability reporting, and branch protection/rulesets. See `.github/SECURITY_REVIEW.md`.
+
+GitHub Pages is static hosting. It does not support server middleware or arbitrary HTTP response-header configuration from repository files. HTML metadata is not an equivalent substitute for response headers such as Content-Security-Policy or Strict-Transport-Security. Use an appropriate server/CDN/reverse proxy for those controls.
 
 ## Response
 
